@@ -63,9 +63,6 @@ func CloseDB() {
 
 // Операции с wallet
 func SetWalletOperation(uuid string, operationType string, amount float32) error {
-	if amount <= 0 {
-		return errors.New("сумма должна быть больше нуля")
-	}
 
 	switch operationType {
 	// Операция пополнения
@@ -81,7 +78,7 @@ func SetWalletOperation(uuid string, operationType string, amount float32) error
 
 		// проверка на существование результата
 		if errors.Is(err, sql.ErrNoRows) {
-			return ErrWalletNotFound
+			return  fmt.Errorf("Кошелек для пополнения не найден:")
 		}
 		if err != nil {
 			return fmt.Errorf("Ошибка пополнения: %w", err)
@@ -123,7 +120,7 @@ func SetWalletOperation(uuid string, operationType string, amount float32) error
 		return fmt.Errorf("Произошла ошибка: %w", err)
 
 	default:
-		return fmt.Errorf("неверный тип операции: %s", operationType)
+		return fmt.Errorf("Неверный тип операции: %s", operationType)
 	}
 }
 
@@ -137,7 +134,7 @@ func GetWalletInfo(uuid string) (*Wallet, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Кошелек не найден")
 		}
-		return nil, fmt.Errorf("get wallet: %w", err)
+		return nil, fmt.Errorf("Получение данных кошелька: %w", err)
 	}
 
 	return wallet, nil
