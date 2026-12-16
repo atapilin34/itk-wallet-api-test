@@ -1,25 +1,31 @@
-package handlers
+﻿package handlers
 
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
 	"wallet-api/internal/db"
 )
 
-type Handler struct{}
+type WalletStore interface {
+	SetWalletOperation(uuid string, operationType string, amount int64) error
+	GetWalletInfo(uuid string) (*db.Wallet, error)
+}
 
-func New() *Handler {
-	return &Handler{}
+type Handler struct {
+	store WalletStore
+}
+
+func New(store WalletStore) *Handler {
+	return &Handler{store: store}
 }
 
 type OperationRequest struct {
 	WalletID      string `json:"walletId"`
 	OperationType string `json:"operationType"`
-	Amount        float32  `json:"amount"`
+	Amount        int64  `json:"amount"`
 }
 
 // WalletOperation обрабатывает POST /api/v1/wallet
@@ -52,7 +58,7 @@ func (h *Handler) WalletOperation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := db.SetWalletOperation(req.WalletID, operationType, req.Amount)
+	err := h.store.SetWalletOperation(req.WalletID, operationType, req.Amount)
 	if err != nil {
 		handleDBError(w, err)
 		return
@@ -71,7 +77,7 @@ func (h *Handler) WalletItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	wallet, err := db.GetWalletInfo(uuid)
+	wallet, err := h.store.GetWalletInfo(uuid)
 	if err != nil {
 		handleDBError(w, err)
 		return
@@ -82,9 +88,9 @@ func (h *Handler) WalletItem(w http.ResponseWriter, r *http.Request) {
 
 func handleDBError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, fmt.Errorf("not found")):
-		writeError(w, http.StatusNotFound, "кошелёк не найден")
-	case errors.Is(err, fmt.Errorf("not enought amount %w", err)):
+	case errors.Is(err, db.ErrWalletNotFound):
+		writeError(w, http.StatusNotFound, "кошелек не найден")
+	case errors.Is(err, db.ErrInsufficientFunds):
 		writeError(w, http.StatusUnprocessableEntity, "недостаточно средств")
 	default:
 		writeError(w, http.StatusInternalServerError, "внутренняя ошибка сервера")
